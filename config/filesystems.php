@@ -41,7 +41,7 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/') . '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -60,18 +60,20 @@ return [
             'report' => false,
         ],
 
-        'oracle' => [
+        'oci' => [
             'driver' => 's3',
             'key' => env('OCI_ACCESS_KEY_ID'),
             'secret' => env('OCI_SECRET_ACCESS_KEY'),
-            'region' => env('OCI_REGION'),
+            'region' => env('OCI_DEFAULT_REGION'),
             'bucket' => env('OCI_BUCKET'),
             'endpoint' => env('OCI_ENDPOINT'),
             'use_path_style_endpoint' => true,
+            'http' => [
+                'verify' => env('AWS_ENDPOINT_SSL_VERIFY', true),
+            ],
             'throw' => false,
             'report' => false,
         ],
-
     ],
 
     /*
