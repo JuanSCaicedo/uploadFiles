@@ -212,6 +212,110 @@
             font-size: 48px;
             margin-bottom: 15px;
         }
+
+        .image-preview {
+            max-width: 200px;
+            max-height: 150px;
+            border-radius: 8px;
+            margin-right: 15px;
+            object-fit: cover;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .file-item-with-image {
+            display: flex;
+            align-items: center;
+        }
+
+        .gallery-section {
+            margin-top: 30px;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .gallery-item {
+            background: #f8f9ff;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .gallery-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .gallery-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .gallery-info {
+            padding: 15px;
+        }
+
+        .gallery-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .gallery-meta {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .gallery-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+        }
+
+        .modal-content {
+            margin: auto;
+            display: block;
+            max-width: 90%;
+            max-height: 90%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .modal-close:hover {
+            color: #bbb;
+        }
     </style>
 </head>
 <body>
@@ -260,12 +364,53 @@
             </form>
         </div>
 
+        @php
+            $images = array_filter($files, function($file) {
+                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                return in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp']);
+            });
+            $otherFiles = array_filter($files, function($file) {
+                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                return !in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp']);
+            });
+        @endphp
+
+        @if(count($images) > 0)
+        <div class="card">
+            <div class="gallery-section">
+                <h2>🖼️ Galería de Imágenes ({{ count($images) }})</h2>
+                
+                <div class="gallery-grid">
+                    @foreach($images as $file)
+                        <div class="gallery-item">
+                            <img src="{{ $file['url'] }}" alt="{{ $file['name'] }}" class="gallery-image" onclick="openModal('{{ $file['url'] }}')">
+                            <div class="gallery-info">
+                                <div class="gallery-name" title="{{ $file['name'] }}">{{ $file['name'] }}</div>
+                                <div class="gallery-meta">
+                                    {{ number_format($file['size'] / 1024, 2) }} KB | {{ $file['date'] }}
+                                </div>
+                                <div class="gallery-actions">
+                                    <a href="{{ $file['url'] }}" class="btn-small btn-download" download style="flex: 1; text-align: center;">⬇ Descargar</a>
+                                    <form action="{{ route('upload.delete', basename($file['name'])) }}" method="POST" style="flex: 1;" onsubmit="return confirm('¿Estás seguro de eliminar esta imagen?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-small btn-delete" style="width: 100%;">🗑</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="card">
             <div class="files-list">
-                <h2>📂 Archivos Subidos ({{ count($files) }})</h2>
+                <h2>📂 {{ count($otherFiles) > 0 ? 'Otros Archivos' : 'Archivos Subidos' }} ({{ count($otherFiles) }})</h2>
                 
-                @if(count($files) > 0)
-                    @foreach($files as $file)
+                @if(count($otherFiles) > 0)
+                    @foreach($otherFiles as $file)
                         <div class="file-item">
                             <div class="file-info">
                                 <div class="file-name">📄 {{ $file['name'] }}</div>
@@ -291,6 +436,12 @@
                     </div>
                 @endif
             </div>
+        </div>
+
+        <!-- Modal para ver imagen completa -->
+        <div id="imageModal" class="modal" onclick="closeModal()">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <img class="modal-content" id="modalImage">
         </div>
     </div>
 
@@ -330,6 +481,25 @@
                 fileInput.files = files;
                 const event = new Event('change');
                 fileInput.dispatchEvent(event);
+            }
+        });
+
+        // Modal para imágenes
+        function openModal(imageSrc) {
+            const modal = document.getElementById('imageModal');
+            const modalImg = document.getElementById('modalImage');
+            modal.style.display = 'block';
+            modalImg.src = imageSrc;
+        }
+
+        function closeModal() {
+            document.getElementById('imageModal').style.display = 'none';
+        }
+
+        // Cerrar modal con tecla ESC
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeModal();
             }
         });
     </script>
